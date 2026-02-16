@@ -1,5 +1,6 @@
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS group_activity_constraint;
 DROP TABLE IF EXISTS group_activity_preference;
 DROP TABLE IF EXISTS schedule_assignment;
 DROP TABLE IF EXISTS activity_offering;
@@ -14,12 +15,14 @@ CREATE TABLE group_table (
   age_band     TEXT NOT NULL,
   size         INTEGER NOT NULL CHECK (size > 0),
   gender_rule  TEXT NOT NULL CHECK (gender_rule IN ('boys','girls')),
+  trip_day     TEXT NOT NULL CHECK (trip_day IN ('Mon','Tue','Wed','Thu','Fri')),
   notes        TEXT
 );
 
 CREATE TABLE activity (
   activity_id       INTEGER PRIMARY KEY,
   name              TEXT NOT NULL UNIQUE,
+  category          TEXT NOT NULL CHECK (category IN ('swim','sport','art','meal','general')),
   duration_blocks   INTEGER NOT NULL DEFAULT 1 CHECK (duration_blocks > 0),
   min_age           INTEGER,
   max_age           INTEGER,
@@ -93,9 +96,38 @@ CREATE TABLE group_activity_preference (
   UNIQUE(group_id, rank)
 );
 
+CREATE TABLE group_activity_constraint (
+  constraint_id INTEGER PRIMARY KEY,
+  group_id      INTEGER NOT NULL,
+  constraint_scope TEXT NOT NULL CHECK (constraint_scope IN ('activity','category')),
+  activity_id   INTEGER,
+  activity_category TEXT CHECK (activity_category IN ('sport','art','meal','general')),
+  period        TEXT NOT NULL CHECK (period IN ('week','day')),
+  applies_day   TEXT CHECK (applies_day IN ('Mon','Tue','Wed','Thu','Fri','ALL')),
+  min_count     INTEGER CHECK (min_count IS NULL OR min_count >= 0),
+  max_count     INTEGER CHECK (max_count IS NULL OR max_count >= 0),
+
+  FOREIGN KEY(group_id) REFERENCES group_table(group_id) ON DELETE CASCADE,
+  FOREIGN KEY(activity_id) REFERENCES activity(activity_id) ON DELETE CASCADE,
+
+  CHECK (
+    (constraint_scope = 'activity' AND activity_id IS NOT NULL AND activity_category IS NULL) OR
+    (constraint_scope = 'category' AND activity_id IS NULL AND activity_category IS NOT NULL)
+  ),
+  CHECK (min_count IS NOT NULL OR max_count IS NOT NULL),
+  CHECK (min_count IS NULL OR max_count IS NULL OR min_count <= max_count),
+  CHECK (
+    (period = 'week' AND applies_day IS NULL) OR
+    (period = 'day' AND applies_day IS NOT NULL)
+  )
+);
+
 CREATE INDEX idx_offering_timeslot ON activity_offering(timeslot_id);
 CREATE INDEX idx_offering_activity ON activity_offering(activity_id);
 CREATE INDEX idx_assignment_group ON schedule_assignment(group_id);
 CREATE INDEX idx_assignment_offering ON schedule_assignment(offering_id);
 CREATE INDEX idx_pref_group ON group_activity_preference(group_id);
 CREATE INDEX idx_pref_activity ON group_activity_preference(activity_id);
+CREATE INDEX idx_group_activity_constraint_group ON group_activity_constraint(group_id);
+CREATE INDEX idx_group_activity_constraint_activity ON group_activity_constraint(activity_id);
+CREATE INDEX idx_group_activity_constraint_scope_period ON group_activity_constraint(constraint_scope, period);

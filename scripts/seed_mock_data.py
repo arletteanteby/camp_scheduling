@@ -56,8 +56,6 @@ def seed_locations(cur: sqlite3.Cursor) -> None:
         ("Grass by Pool", "outdoor", 60),
         ("Back of Playground", "outdoor", 60),
         ("Back of Turf", "outdoor", 60),
-        ("Offsite (Trip)", "offsite", 500),
-        ("Overnight (Offsite)", "overnight", 500),
     ]
 
     for name, loc_type, cap in locations:
@@ -69,135 +67,72 @@ def seed_locations(cur: sqlite3.Cursor) -> None:
 def seed_activities(cur: sqlite3.Cursor) -> None:
     cur.execute("DELETE FROM activity;")
 
-    # name, required_loc_type, capacity, gender_rule, (mon,tue,wed,thu,fri), earliest, latest
+    # name, category, required_loc_type, capacity, gender_rule, (mon,tue,wed,thu,fri), earliest, latest
     activities = [
-        ("Swim", "pool", 30, "both", (1, 1, 1, 1, 1), None, None),
-        ("change/swim", "pool", 30, "both", (1, 1, 1, 1, 1), None, None),
+        ("Swim", "swim", "pool", 30, "both", (1, 1, 1, 1, 1), None, None),
+        ("change/swim", "swim", "pool", 30, "both", (1, 1, 1, 1, 1), None, None),
 
         # boys-only leagues
-        ("Basketball League", "gym", 45, "boys", (1, 1, 1, 1, 1), None, None),
-        ("Football League", "field", 55, "boys", (1, 1, 1, 1, 1), None, None),
+        ("Basketball League", "sport", "gym", 45, "boys", (1, 1, 1, 1, 1), None, None),
+        ("Football League", "sport", "field", 55, "boys", (1, 1, 1, 1, 1), None, None),
 
         # other sports both
-        ("Basketball Drills", "gym", 35, "both", (1, 1, 1, 1, 1), None, None),
-        ("Basketball (AUX)", "gym", 35, "both", (1, 1, 1, 1, 1), None, None),
-        ("Soccer", "field", 50, "both", (1, 1, 1, 1, 1), None, None),
-        ("Baseball", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
-        ("Tennis", "outdoor", 30, "both", (1, 1, 1, 1, 1), None, None),
-        ("4 Square", "outdoor", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("Basketball Drills", "sport", "gym", 35, "both", (1, 1, 1, 1, 1), None, None),
+        ("Basketball (AUX)", "sport", "gym", 35, "both", (1, 1, 1, 1, 1), None, None),
+        ("Soccer", "sport", "field", 50, "both", (1, 1, 1, 1, 1), None, None),
+        ("Baseball", "sport", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("Tennis", "sport", "outdoor", 30, "both", (1, 1, 1, 1, 1), None, None),
+        ("4 Square", "sport", "outdoor", 40, "both", (1, 1, 1, 1, 1), None, None),
 
-        ("Rock Wall", "playground", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("Indoor Playground", "playground", 30, "both", (1, 1, 1, 1, 1), None, None),
-        ("Playground", "playground", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("Rock Wall", "sport", "playground", 25, "both", (1, 1, 1, 1, 1), None, None),
+        ("Indoor Playground", "sport", "playground", 30, "both", (1, 1, 1, 1, 1), None, None),
+        ("Playground", "sport", "playground", 40, "both", (1, 1, 1, 1, 1), None, None),
 
-        ("Martial Arts", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("Kickboxing", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("Gymnastics", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
+        ("Martial Arts", "sport", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
+        ("Kickboxing", "sport", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
+        ("Gymnastics", "sport", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
 
         # ALL arts = girls-only
-        ("Arts & Crafts", "art", 25, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Art (Canvas)", "art", 25, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Art (Ceramics)", "art", 20, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Fresh Arts 1", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Fresh Arts 2", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Fashion Design", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
+        ("Arts & Crafts", "art", "art", 25, "girls", (1, 1, 1, 1, 1), None, None),
+        ("Art (Canvas)", "art", "art", 25, "girls", (1, 1, 1, 1, 1), None, None),
+        ("Art (Ceramics)", "art", "art", 20, "girls", (1, 1, 1, 1, 1), None, None),
+        ("Fresh Arts 1", "art", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
+        ("Fresh Arts 2", "art", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
+        ("Fashion Design", "art", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
 
         # other indoor both
-        ("ICES", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("RC Cars", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("RC Trucks", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("Hit Central", "commons", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("ICES", "general", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
+        ("RC Cars", "general", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
+        ("RC Trucks", "general", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
+        ("Hit Central", "general", "commons", 40, "both", (1, 1, 1, 1, 1), None, None),
 
-        ("EC 1 Sports", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
-        ("EC 2 Sports", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("EC 1 Sports", "sport", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("EC 2 Sports", "sport", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
 
-        ("Gardening", "outdoor", 30, "both", (1, 1, 1, 1, 1), None, None),
-        ("Surprise Event", "outdoor", 60, "both", (1, 1, 1, 1, 1), None, None),
-        ("Special Event", "outdoor", 60, "both", (1, 1, 1, 1, 1), None, None),
-        ("Lunch", "commons", 200, "both", (1, 1, 1, 1, 1), "12:20", "13:35"),
+        ("Gardening", "general", "outdoor", 30, "both", (1, 1, 1, 1, 1), None, None),
+        ("Surprise Event", "general", "outdoor", 60, "both", (1, 1, 1, 1, 1), None, None),
+        ("Special Event", "general", "outdoor", 60, "both", (1, 1, 1, 1, 1), None, None),
+        ("Lunch", "meal", "commons", 200, "both", (1, 1, 1, 1, 1), "12:20", "13:35"),
     ]
 
-    for name, req_type, cap, gender_rule, days, earliest, latest in activities:
+    for name, category, req_type, cap, gender_rule, days, earliest, latest in activities:
         allow_mon, allow_tue, allow_wed, allow_thu, allow_fri = days
         cur.execute(
             """
             INSERT INTO activity(
-                name, duration_blocks, min_age, max_age, capacity, required_loc_type, gender_rule,
+                name, category, duration_blocks, min_age, max_age, capacity, required_loc_type, gender_rule,
                 allow_mon, allow_tue, allow_wed, allow_thu, allow_fri,
                 earliest_start_time, latest_end_time
             )
-            VALUES (?, 1, NULL, NULL, ?, ?, ?,
+            VALUES (?, ?, 1, NULL, NULL, ?, ?, ?,
                     ?, ?, ?, ?, ?,
                     ?, ?)
             """,
             (
-                name, cap, req_type, gender_rule,
+                name, category, cap, req_type, gender_rule,
                 allow_mon, allow_tue, allow_wed, allow_thu, allow_fri,
                 earliest, latest,
             ),
-        )
-
-def seed_activities(cur: sqlite3.Cursor) -> None:
-    cur.execute("DELETE FROM activity;")
-    # name, required_loc_type, capacity, gender_rule
-    activities = [
-        ("Swim", "pool", 30, "both"),
-        ("change/swim", "pool", 30, "both"),
-
-        # boys-only leagues
-        ("Basketball League", "gym", 45, "boys"),
-        ("Football League", "field", 55, "boys"),
-
-        # other sports both
-        ("Basketball Drills", "gym", 35, "both"),
-        ("Basketball (AUX)", "gym", 35, "both"),
-        ("Soccer", "field", 50, "both"),
-        ("Baseball", "field", 40, "both"),
-        ("Tennis", "outdoor", 30, "both"),
-        ("4 Square", "outdoor", 40, "both"),
-
-        ("Rock Wall", "playground", 25, "both"),
-        ("Indoor Playground", "playground", 30, "both"),
-        ("Playground", "playground", 40, "both"),
-
-        ("Martial Arts", "gym", 25, "both"),
-        ("Kickboxing", "gym", 25, "both"),
-        ("Gymnastics", "gym", 25, "both"),
-
-        # ALL arts = girls-only
-        ("Arts & Crafts", "art", 25, "girls"),
-        ("Art (Canvas)", "art", 25, "girls"),
-        ("Art (Ceramics)", "art", 20, "girls"),
-        ("Fresh Arts 1", "classroom", 25, "girls"),
-        ("Fresh Arts 2", "classroom", 25, "girls"),
-        ("Fashion Design", "classroom", 25, "girls"),
-
-        # other indoor both
-        ("ICES", "classroom", 25, "both"),
-        ("RC Cars", "classroom", 25, "both"),
-        ("RC Trucks", "classroom", 25, "both"),
-        ("Hit Central", "commons", 40, "both"),
-
-        ("EC 1 Sports", "field", 40, "both"),
-        ("EC 2 Sports", "field", 40, "both"),
-
-        ("Gardening", "outdoor", 30, "both"),
-        ("Surprise Event", "outdoor", 60, "both"),
-        ("Special Event", "outdoor", 60, "both"),
-        ("Lunch", "commons", 200, "both"),
-
-        # Trips
-        ("TRIP", "offsite", 500, "both"),
-        ("OVERNIGHT", "overnight", 500, "both"),
-    ]
-
-    for name, req_type, cap, gender_rule in activities:
-        cur.execute(
-            """
-            INSERT INTO activity(name, duration_blocks, min_age, max_age, capacity, required_loc_type, gender_rule)
-            VALUES (?, 1, NULL, NULL, ?, ?, ?)
-            """,
-            (name, cap, req_type, gender_rule),
         )
 
 
@@ -239,14 +174,89 @@ def seed_groups(cur: sqlite3.Cursor) -> None:
         ("9A_B", "9", 19, "boys"),
     ]
 
+    # Each grade has one recurring trip day for all of its groups.
+    trip_day_by_age_band = {
+        "K": "Mon",
+        "1": "Tue",
+        "2": "Wed",
+        "3": "Thu",
+        "4": "Fri",
+        "5": "Mon",
+        "6": "Tue",
+        "7": "Wed",
+        "8": "Thu",
+        "9": "Fri",
+    }
+
     for name, age_band, size, gender_rule in groups:
+        trip_day = trip_day_by_age_band[age_band]
         cur.execute(
             """
-            INSERT INTO group_table(name, age_band, size, gender_rule, notes)
-            VALUES (?, ?, ?, ?, NULL)
+            INSERT INTO group_table(name, age_band, size, gender_rule, trip_day, notes)
+            VALUES (?, ?, ?, ?, ?, NULL)
             """,
-            (name, age_band, size, gender_rule),
+            (name, age_band, size, gender_rule, trip_day),
         )
+
+def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
+    cur.execute("DELETE FROM group_activity_constraint;")
+
+    cur.execute("SELECT group_id, age_band, gender_rule FROM group_table;")
+    groups = cur.fetchall()
+
+    cur.execute("SELECT activity_id FROM activity WHERE name = 'Swim';")
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError("Missing Swim activity while seeding constraints.")
+    swim_activity_id = row[0]
+
+    def swim_min_for_age(age_band: str) -> int:
+        if age_band == "K":
+            return 4
+        grade = int(age_band)
+        if grade <= 2:
+            return 4
+        if grade <= 4:
+            return 3
+        return 2
+
+    for group_id, age_band, gender_rule in groups:
+        # Swim constraints by grade band: max is always 5.
+        cur.execute(
+            """
+            INSERT INTO group_activity_constraint(
+                group_id, constraint_scope, activity_id, activity_category,
+                period, applies_day, min_count, max_count
+            )
+            VALUES (?, 'activity', ?, NULL, 'week', NULL, ?, 5)
+            """,
+            (group_id, swim_activity_id, swim_min_for_age(age_band)),
+        )
+
+        if gender_rule == "boys":
+            # Boys: at least 3 sports each day.
+            cur.execute(
+                """
+                INSERT INTO group_activity_constraint(
+                    group_id, constraint_scope, activity_id, activity_category,
+                    period, applies_day, min_count, max_count
+                )
+                VALUES (?, 'category', NULL, 'sport', 'day', 'ALL', 3, NULL)
+                """,
+                (group_id,),
+            )
+
+        if gender_rule == "girls":
+            cur.execute(
+                """
+                INSERT INTO group_activity_constraint(
+                    group_id, constraint_scope, activity_id, activity_category,
+                    period, applies_day, min_count, max_count
+                )
+                VALUES (?, 'category', NULL, 'art', 'week', NULL, 3, NULL)
+                """,
+                (group_id,),
+            )
 
 
 def seed_offerings(cur: sqlite3.Cursor) -> None:
@@ -327,11 +337,12 @@ def main() -> None:
         seed_locations(cur)
         seed_activities(cur)
         seed_groups(cur)
+        seed_group_activity_constraints(cur)
         seed_offerings(cur)
         #seed_preferences(cur)
 
         conn.commit()
-        print("Seeded mock data (schedule-based, with gender rules + trips).")
+        print("Seeded mock data (schedule-based, with trip days and group constraints).")
     finally:
         conn.close()
 
