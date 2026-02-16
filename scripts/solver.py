@@ -38,16 +38,17 @@ def load_data(conn):
         offering_capacity[off_id] = cap
         offerings_by_timeslot[ts_id].append(off_id)
 
-    cur.execute("SELECT group_id, activity_id, rank from group_activity_preference;")
-    preferences = cur.fetchall()
-    preference_score = defaultdict(dict)
+    return (
+        group_ids,
+        group_by_size,
+        timeslot_ids,
+        offering_timeslot,
+        offering_activity,
+        offering_capacity,
+        offerings_by_timeslot,
+    )
 
-    for g_id, act_id, rank in preferences:
-        preference_score[g_id][act_id] = max(0, 4 - rank)
-
-    return group_ids, group_by_size, timeslot_ids, offering_timeslot, offering_activity, offering_capacity, offerings_by_timeslot, preference_score
-
-def build_model(group_ids, group_by_size, timeslot_ids, offering_timeslot, offering_activity, offering_capacity, offerings_by_timeslot, preference_score):
+def build_model(group_ids, group_by_size, timeslot_ids, offering_timeslot, offering_activity, offering_capacity, offerings_by_timeslot):
     model = cp_model.CpModel()
 
     assign = {}
@@ -65,32 +66,6 @@ def build_model(group_ids, group_by_size, timeslot_ids, offering_timeslot, offer
     for off_id, cap in offering_capacity.items():
         model.Add(sum(assign[g_id, off_id] * group_by_size[g_id] for g_id in group_ids) <= cap)
 
-    offerings_by_activity = defaultdict(list)
-    for off_id, act_id in offering_activity.items():
-        offerings_by_activity[act_id].append(off_id)
-
-    activity_ids = list(offerings_by_activity.keys())
-
-    acitivity_completion = {}
-    for g_id in group_ids:
-        for act_id in activity_ids:
-            acitivity_completion[g_id, act_id] = model.NewBoolVar(f"complete_g{g_id}_a{act_id}") # if the group completes the activity at least once during the week = 1
-            offs = offerings_by_activity[act_id]
-            model.Add(sum(assign[(g_id, off_id)] for off_id in offs) >= acitivity_completion[(g_id, act_id)]) # If completion is 1, then the group has to be assigned to at least one offering of that activity
-            model.Add(sum(assign[(g_id, off_id)] for off_id in offs) <= len(offs) * acitivity_completion[(g_id, act_id)]) # If completion is 0, then the group cannot be assigned to any offering of that activity
-   
-    max_per_group = 3 * len(timeslot_ids)
-    S = {}
-    for g_id in group_ids:
-        S[g_id] = model.NewIntVar(0, max_per_group, f"S_g{g_id}")
-
-    terms = []
-    for act_id in activity_ids:
-        score = preference_score.get(g_id, {}).get(act_id, 0)
-        if score:
-            terms.append(score * acitivity_completion[(g_id, act_id)])
-    
-
     return model, assign
 
 def main():
@@ -100,11 +75,27 @@ def main():
     conn = sqlite3.connect(DB_PATH)
     try:
         conn.execute("PRAGMA foreign_keys = ON;")
-        data = load_data(conn)
+        (
+            group_ids,
+            group_by_size,
+            timeslot_ids,
+            offering_timeslot,
+            offering_activity,
+            offering_capacity,
+            offerings_by_timeslot,
+        ) = load_data(conn)
     finally:
         conn.close()
 
-    model, assign = build_model(*data)
+    model, assign = build_model(
+        group_ids,
+        group_by_size,
+        timeslot_ids,
+        offering_timeslot,
+        offering_activity,
+        offering_capacity,
+        offerings_by_timeslot,
+    )
 
     solver = cp_model.CpSolver()
     status = solver.Solve(model)
@@ -113,7 +104,10 @@ def main():
         print("Solution found:")
         for (g_id, off_id), var in assign.items():
             if solver.Value(var) == 1:
-                print(f"Group {g_id} assigned to offering {off_id} (timeslot {data[3][off_id]}, activity {data[4][off_id]})")
+                print(
+                    f"Group {g_id} assigned to offering {off_id} "
+                    f"(timeslot {offering_timeslot[off_id]}, activity {offering_activity[off_id]})"
+                )
     else:
         print("No solution found.")
 
