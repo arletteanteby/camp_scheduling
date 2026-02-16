@@ -30,12 +30,6 @@ CREATE TABLE activity (
   required_loc_type TEXT NOT NULL,
   gender_rule       TEXT NOT NULL CHECK (gender_rule IN ('boys','girls','both')),
 
-  allow_mon INTEGER NOT NULL DEFAULT 1 CHECK (allow_mon IN (0,1)),
-  allow_tue INTEGER NOT NULL DEFAULT 1 CHECK (allow_tue IN (0,1)),
-  allow_wed INTEGER NOT NULL DEFAULT 1 CHECK (allow_wed IN (0,1)),
-  allow_thu INTEGER NOT NULL DEFAULT 1 CHECK (allow_thu IN (0,1)),
-  allow_fri INTEGER NOT NULL DEFAULT 1 CHECK (allow_fri IN (0,1)),
-
   earliest_start_time TEXT,
   latest_end_time     TEXT
 );

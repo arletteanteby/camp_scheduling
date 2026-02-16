@@ -67,70 +67,65 @@ def seed_locations(cur: sqlite3.Cursor) -> None:
 def seed_activities(cur: sqlite3.Cursor) -> None:
     cur.execute("DELETE FROM activity;")
 
-    # name, category, required_loc_type, capacity, gender_rule, (mon,tue,wed,thu,fri), earliest, latest
+    # name, category, required_loc_type, capacity, gender_rule, earliest, latest
     activities = [
-        ("Swim", "swim", "pool", 30, "both", (1, 1, 1, 1, 1), None, None),
-        ("change/swim", "swim", "pool", 30, "both", (1, 1, 1, 1, 1), None, None),
+        ("Swim", "swim", "pool", 30, "both", None, None),
+        ("change/swim", "swim", "pool", 30, "both", None, None),
 
         # boys-only leagues
-        ("Basketball League", "sport", "gym", 45, "boys", (1, 1, 1, 1, 1), None, None),
-        ("Football League", "sport", "field", 55, "boys", (1, 1, 1, 1, 1), None, None),
+        ("Basketball League", "sport", "gym", 45, "boys", None, None),
+        ("Football League", "sport", "field", 55, "boys", None, None),
 
         # other sports both
-        ("Basketball Drills", "sport", "gym", 35, "both", (1, 1, 1, 1, 1), None, None),
-        ("Basketball (AUX)", "sport", "gym", 35, "both", (1, 1, 1, 1, 1), None, None),
-        ("Soccer", "sport", "field", 50, "both", (1, 1, 1, 1, 1), None, None),
-        ("Baseball", "sport", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
-        ("Tennis", "sport", "outdoor", 30, "both", (1, 1, 1, 1, 1), None, None),
-        ("4 Square", "sport", "outdoor", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("Basketball Drills", "sport", "gym", 35, "both", None, None),
+        ("Basketball (AUX)", "sport", "gym", 35, "both", None, None),
+        ("Soccer", "sport", "field", 50, "both", None, None),
+        ("Baseball", "sport", "field", 40, "both", None, None),
+        ("Tennis", "sport", "outdoor", 30, "both", None, None),
+        ("4 Square", "sport", "outdoor", 40, "both", None, None),
 
-        ("Rock Wall", "sport", "playground", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("Indoor Playground", "sport", "playground", 30, "both", (1, 1, 1, 1, 1), None, None),
-        ("Playground", "sport", "playground", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("Rock Wall", "sport", "playground", 25, "both", None, None),
+        ("Indoor Playground", "sport", "playground", 30, "both", None, None),
+        ("Playground", "sport", "playground", 40, "both", None, None),
 
-        ("Martial Arts", "sport", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("Kickboxing", "sport", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("Gymnastics", "sport", "gym", 25, "both", (1, 1, 1, 1, 1), None, None),
+        ("Martial Arts", "sport", "gym", 25, "both", None, None),
+        ("Kickboxing", "sport", "gym", 25, "both", None, None),
+        ("Gymnastics", "sport", "gym", 25, "both", None, None),
 
         # ALL arts = girls-only
-        ("Arts & Crafts", "art", "art", 25, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Art (Canvas)", "art", "art", 25, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Art (Ceramics)", "art", "art", 20, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Fresh Arts 1", "art", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Fresh Arts 2", "art", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
-        ("Fashion Design", "art", "classroom", 25, "girls", (1, 1, 1, 1, 1), None, None),
+        ("Arts & Crafts", "art", "art", 25, "girls", None, None),
+        ("Art (Canvas)", "art", "art", 25, "girls", None, None),
+        ("Art (Ceramics)", "art", "art", 20, "girls", None, None),
+        ("Fresh Arts 1", "art", "classroom", 25, "girls", None, None),
+        ("Fresh Arts 2", "art", "classroom", 25, "girls", None, None),
+        ("Fashion Design", "art", "classroom", 25, "girls", None, None),
 
         # other indoor both
-        ("ICES", "general", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("RC Cars", "general", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("RC Trucks", "general", "classroom", 25, "both", (1, 1, 1, 1, 1), None, None),
-        ("Hit Central", "general", "commons", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("ICES", "general", "classroom", 25, "both", None, None),
+        ("RC Cars", "general", "classroom", 25, "both", None, None),
+        ("RC Trucks", "general", "classroom", 25, "both", None, None),
+        ("Hit Central", "general", "commons", 40, "both", None, None),
 
-        ("EC 1 Sports", "sport", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
-        ("EC 2 Sports", "sport", "field", 40, "both", (1, 1, 1, 1, 1), None, None),
+        ("EC 1 Sports", "sport", "field", 40, "both", None, None),
+        ("EC 2 Sports", "sport", "field", 40, "both", None, None),
 
-        ("Gardening", "general", "outdoor", 30, "both", (1, 1, 1, 1, 1), None, None),
-        ("Surprise Event", "general", "outdoor", 60, "both", (1, 1, 1, 1, 1), None, None),
-        ("Special Event", "general", "outdoor", 60, "both", (1, 1, 1, 1, 1), None, None),
-        ("Lunch", "meal", "commons", 200, "both", (1, 1, 1, 1, 1), "12:20", "13:35"),
+        ("Gardening", "general", "outdoor", 30, "both", None, None),
+        ("Surprise Event", "general", "outdoor", 60, "both", None, None),
+        ("Special Event", "general", "outdoor", 60, "both", None, None),
+        ("Lunch", "meal", "commons", 200, "both", "12:20", "13:35"),
     ]
 
-    for name, category, req_type, cap, gender_rule, days, earliest, latest in activities:
-        allow_mon, allow_tue, allow_wed, allow_thu, allow_fri = days
+    for name, category, req_type, cap, gender_rule, earliest, latest in activities:
         cur.execute(
             """
             INSERT INTO activity(
                 name, category, duration_blocks, min_age, max_age, capacity, required_loc_type, gender_rule,
-                allow_mon, allow_tue, allow_wed, allow_thu, allow_fri,
                 earliest_start_time, latest_end_time
             )
-            VALUES (?, ?, 1, NULL, NULL, ?, ?, ?,
-                    ?, ?, ?, ?, ?,
-                    ?, ?)
+            VALUES (?, ?, 1, NULL, NULL, ?, ?, ?, ?, ?)
             """,
             (
                 name, category, cap, req_type, gender_rule,
-                allow_mon, allow_tue, allow_wed, allow_thu, allow_fri,
                 earliest, latest,
             ),
         )
