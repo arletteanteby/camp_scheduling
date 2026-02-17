@@ -205,6 +205,18 @@ def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
         raise ValueError("Missing Swim activity while seeding constraints.")
     swim_activity_id = row[0]
 
+    cur.execute("SELECT activity_id FROM activity WHERE name = 'Lunch';")
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError("Missing Lunch activity while seeding constraints.")
+    lunch_activity_id = row[0]
+
+    cur.execute("SELECT activity_id FROM activity WHERE name = 'ICES';")
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError("Missing ICES activity while seeding constraints.")
+    ices_activity_id = row[0]
+
     def swim_min_for_age(age_band: str) -> int:
         if age_band == "K":
             return 4
@@ -226,6 +238,30 @@ def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
             VALUES (?, 'activity', ?, NULL, 'week', NULL, ?, 5)
             """,
             (group_id, swim_activity_id, swim_min_for_age(age_band)),
+        )
+
+        # Require exactly one Lunch block per day for every group.
+        cur.execute(
+            """
+            INSERT INTO group_activity_constraint(
+                group_id, constraint_scope, activity_id, activity_category,
+                period, applies_day, min_count, max_count
+            )
+            VALUES (?, 'activity', ?, NULL, 'day', 'ALL', 1, 1)
+            """,
+            (group_id, lunch_activity_id),
+        )
+
+        # Require exactly one ICES block per day for every group.
+        cur.execute(
+            """
+            INSERT INTO group_activity_constraint(
+                group_id, constraint_scope, activity_id, activity_category,
+                period, applies_day, min_count, max_count
+            )
+            VALUES (?, 'activity', ?, NULL, 'day', 'ALL', 1, 1)
+            """,
+            (group_id, ices_activity_id),
         )
 
         if gender_rule == "boys":
@@ -256,32 +292,131 @@ def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
 
 def seed_offerings(cur: sqlite3.Cursor) -> None:
     """
-    Offers: for every timeslot x location choose a compatible activity by loc_type.
-    (Same as your old approach, just with the new activity/location universe.)
+    Offers: manually reserve Lunch and ICES offerings first, then fill every
+    remaining timeslot x location with a compatible random activity.
     """
     cur.execute("DELETE FROM activity_offering;")
 
-    cur.execute("SELECT location_id, loc_type FROM location;")
-    locations = cur.fetchall()
+    cur.execute("SELECT COALESCE(SUM(size), 0) FROM group_table;")
+    total_group_size = int(cur.fetchone()[0])
 
-    cur.execute("SELECT activity_id, required_loc_type FROM activity;")
-    activities = cur.fetchall()
+    cur.execute("SELECT location_id, name, loc_type FROM location;")
+    location_rows = cur.fetchall()
+    locations = [
+        {"location_id": row[0], "name": row[1], "loc_type": row[2]}
+        for row in location_rows
+    ]
 
-    cur.execute("SELECT timeslot_id FROM timeslot;")
-    timeslots = [r[0] for r in cur.fetchall()]
+    cur.execute("SELECT timeslot_id, day, block_index FROM timeslot;")
+    timeslot_rows = cur.fetchall()
+    timeslots = [
+        {"timeslot_id": row[0], "day": row[1], "block_index": row[2]}
+        for row in timeslot_rows
+    ]
+
+    cur.execute("SELECT activity_id, name, required_loc_type, capacity FROM activity;")
+    activity_rows = cur.fetchall()
+    activity_by_id = {
+        row[0]: {
+            "name": row[1],
+            "required_loc_type": row[2],
+            "capacity": row[3],
+        }
+        for row in activity_rows
+    }
+    activity_id_by_name = {meta["name"]: activity_id for activity_id, meta in activity_by_id.items()}
 
     act_by_type: dict[str, list[int]] = {}
-    for act_id, t in activities:
-        act_by_type.setdefault(t, []).append(act_id)
+    for activity_id, meta in activity_by_id.items():
+        act_by_type.setdefault(meta["required_loc_type"], []).append(activity_id)
+
+    location_id_by_name = {loc["name"]: loc["location_id"] for loc in locations}
+    timeslot_id_by_day_block = {
+        (ts["day"], ts["block_index"]): ts["timeslot_id"]
+        for ts in timeslots
+    }
+
+    lunch_activity_id = activity_id_by_name.get("Lunch")
+    if lunch_activity_id is None:
+        raise ValueError("Missing Lunch activity while seeding offerings.")
+    ices_activity_id = activity_id_by_name.get("ICES")
+    if ices_activity_id is None:
+        raise ValueError("Missing ICES activity while seeding offerings.")
+
+    lunch_location_id = location_id_by_name.get("Central Commons")
+    if lunch_location_id is None:
+        raise ValueError("Missing Central Commons location while seeding offerings.")
+
+    ices_location_names = ["Room 101", "Room 102", "GPA 201", "GPA 202"]
+    ices_location_ids = []
+    for location_name in ices_location_names:
+        loc_id = location_id_by_name.get(location_name)
+        if loc_id is None:
+            raise ValueError(f"Missing {location_name} location while seeding offerings.")
+        ices_location_ids.append(loc_id)
+
+    lunch_blocks = [4, 5]
+    ices_blocks = [2, 3, 4, 5]
+    reserved_pairs: set[tuple[int, int]] = set()
+
+    def insert_reserved(activity_id: int, day: str, block_index: int, location_id: int) -> None:
+        timeslot_id = timeslot_id_by_day_block.get((day, block_index))
+        if timeslot_id is None:
+            raise ValueError(f"Missing timeslot for {day} block {block_index}.")
+        key = (timeslot_id, location_id)
+        if key in reserved_pairs:
+            raise ValueError(
+                f"Duplicate reserved offering for timeslot_id={timeslot_id}, location_id={location_id}."
+            )
+        reserved_pairs.add(key)
+        cur.execute(
+            """
+            INSERT INTO activity_offering(activity_id, timeslot_id, location_id, capacity_override)
+            VALUES (?, ?, ?, NULL)
+            """,
+            (activity_id, timeslot_id, location_id),
+        )
+
+    for day in DAYS:
+        for block_index in lunch_blocks:
+            insert_reserved(lunch_activity_id, day, block_index, lunch_location_id)
+        for block_index in ices_blocks:
+            for location_id in ices_location_ids:
+                insert_reserved(ices_activity_id, day, block_index, location_id)
+
+    lunch_daily_capacity = len(lunch_blocks) * activity_by_id[lunch_activity_id]["capacity"]
+    if lunch_daily_capacity < total_group_size:
+        raise ValueError(
+            f"Lunch manual seed capacity too low: {lunch_daily_capacity} < {total_group_size}."
+        )
+
+    ices_daily_capacity = len(ices_blocks) * len(ices_location_ids) * activity_by_id[ices_activity_id]["capacity"]
+    if ices_daily_capacity < total_group_size:
+        raise ValueError(
+            f"ICES manual seed capacity too low: {ices_daily_capacity} < {total_group_size}."
+        )
 
     rng = random.Random(42)
 
-    for ts_id in timeslots:
-        for loc_id, loc_type in locations:
-            compatible = act_by_type.get(loc_type, [])
+    excluded_from_random = {"Lunch", "ICES"}
+
+    for ts in timeslots:
+        ts_id = ts["timeslot_id"]
+        for loc in locations:
+            loc_id = loc["location_id"]
+            key = (ts_id, loc_id)
+            if key in reserved_pairs:
+                continue
+
+            compatible = act_by_type.get(loc["loc_type"], [])
             if not compatible:
                 continue
-            act_id = rng.choice(compatible)
+            filtered = [
+                act_id for act_id in compatible
+                if activity_by_id[act_id]["name"] not in excluded_from_random
+            ]
+            pool = filtered if filtered else compatible
+            act_id = rng.choice(pool)
             cur.execute(
                 """
                 INSERT INTO activity_offering(activity_id, timeslot_id, location_id, capacity_override)
