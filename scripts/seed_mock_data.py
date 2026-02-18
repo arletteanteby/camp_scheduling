@@ -35,7 +35,11 @@ def seed_timeslots(cur: sqlite3.Cursor) -> None:
 def seed_locations(cur: sqlite3.Cursor) -> None:
     cur.execute("DELETE FROM location;")
     locations = [
-        ("Pool", "pool", 35),
+        ("Pool 1", "pool", 35),
+        ("Pool 2", "pool", 35),
+        ("Pool 3", "pool", 35),
+        ("Pool 4", "pool", 35),
+        ("No Location", "none", 200),
         ("Main Gym", "gym", 50),
         ("Aux Gym", "gym", 35),
         ("Turf", "field", 55),
@@ -69,8 +73,8 @@ def seed_activities(cur: sqlite3.Cursor) -> None:
 
     # name, category, required_loc_type, capacity, gender_rule, earliest, latest
     activities = [
-        ("Swim", "swim", "pool", 30, "both", None, None),
-        ("change/swim", "swim", "pool", 30, "both", None, None),
+        ("Swim", "swim", "pool", 30, "both", "10:15", None),
+        ("change/snack", "swim", "none", 30, "both", None, "14:30"),
 
         # boys-only leagues
         ("Basketball League", "sport", "gym", 45, "boys", None, None),
@@ -101,7 +105,7 @@ def seed_activities(cur: sqlite3.Cursor) -> None:
         ("Fashion Design", "art", "classroom", 25, "girls", None, None),
 
         # other indoor both
-        ("ICES", "general", "classroom", 25, "both", None, None),
+        ("ICES", "general", "classroom", 25, "both", "13:55", "15:10"),
         ("RC Cars", "general", "classroom", 25, "both", None, None),
         ("RC Trucks", "general", "classroom", 25, "both", None, None),
         ("Hit Central", "general", "commons", 40, "both", None, None),
@@ -109,6 +113,7 @@ def seed_activities(cur: sqlite3.Cursor) -> None:
         ("EC 1 Sports", "sport", "field", 40, "both", None, None),
         ("EC 2 Sports", "sport", "field", 40, "both", None, None),
 
+        ("Trip", "general", "outdoor", 400, "both", None, None),
         ("Gardening", "general", "outdoor", 30, "both", None, None),
         ("Surprise Event", "general", "outdoor", 60, "both", None, None),
         ("Special Event", "general", "outdoor", 60, "both", None, None),
@@ -196,7 +201,7 @@ def seed_groups(cur: sqlite3.Cursor) -> None:
 def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
     cur.execute("DELETE FROM group_activity_constraint;")
 
-    cur.execute("SELECT group_id, age_band, gender_rule FROM group_table;")
+    cur.execute("SELECT group_id, age_band, gender_rule, trip_day FROM group_table;")
     groups = cur.fetchall()
 
     cur.execute("SELECT activity_id FROM activity WHERE name = 'Swim';")
@@ -217,6 +222,12 @@ def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
         raise ValueError("Missing ICES activity while seeding constraints.")
     ices_activity_id = row[0]
 
+    cur.execute("SELECT activity_id FROM activity WHERE name = 'Trip';")
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError("Missing Trip activity while seeding constraints.")
+    trip_activity_id = row[0]
+
     def swim_min_for_age(age_band: str) -> int:
         if age_band == "K":
             return 4
@@ -227,7 +238,7 @@ def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
             return 3
         return 2
 
-    for group_id, age_band, gender_rule in groups:
+    for group_id, age_band, gender_rule, trip_day in groups:
         # Swim constraints by grade band: max is always 5.
         cur.execute(
             """
@@ -240,17 +251,32 @@ def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
             (group_id, swim_activity_id, swim_min_for_age(age_band)),
         )
 
-        # Require exactly one Lunch block per day for every group.
+        # At most one Swim per day.
         cur.execute(
             """
             INSERT INTO group_activity_constraint(
                 group_id, constraint_scope, activity_id, activity_category,
                 period, applies_day, min_count, max_count
             )
-            VALUES (?, 'activity', ?, NULL, 'day', 'ALL', 1, 1)
+            VALUES (?, 'activity', ?, NULL, 'day', 'ALL', NULL, 1)
             """,
-            (group_id, lunch_activity_id),
+            (group_id, swim_activity_id),
         )
+
+        # Lunch is required on non-trip days only.
+        for day in DAYS:
+            min_lunch = 0 if day == trip_day else 1
+            max_lunch = 0 if day == trip_day else 1
+            cur.execute(
+                """
+                INSERT INTO group_activity_constraint(
+                    group_id, constraint_scope, activity_id, activity_category,
+                    period, applies_day, min_count, max_count
+                )
+                VALUES (?, 'activity', ?, NULL, 'day', ?, ?, ?)
+                """,
+                (group_id, lunch_activity_id, day, min_lunch, max_lunch),
+            )
 
         # Require exactly one ICES block per day for every group.
         cur.execute(
@@ -264,18 +290,35 @@ def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
             (group_id, ices_activity_id),
         )
 
-        if gender_rule == "boys":
-            # Boys: at least 3 sports each day.
+        # On trip day: all non-ICES blocks are Trip; otherwise Trip is not allowed.
+        for day in DAYS:
+            min_trip = 8 if day == trip_day else 0
+            max_trip = 8 if day == trip_day else 0
             cur.execute(
                 """
                 INSERT INTO group_activity_constraint(
                     group_id, constraint_scope, activity_id, activity_category,
                     period, applies_day, min_count, max_count
                 )
-                VALUES (?, 'category', NULL, 'sport', 'day', 'ALL', 3, NULL)
+                VALUES (?, 'activity', ?, NULL, 'day', ?, ?, ?)
                 """,
-                (group_id,),
+                (group_id, trip_activity_id, day, min_trip, max_trip),
             )
+
+        if gender_rule == "boys":
+            # Boys: at least 3 sports on non-trip days, none required on trip day.
+            for day in DAYS:
+                min_sport = 0 if day == trip_day else 3
+                cur.execute(
+                    """
+                    INSERT INTO group_activity_constraint(
+                        group_id, constraint_scope, activity_id, activity_category,
+                        period, applies_day, min_count, max_count
+                    )
+                    VALUES (?, 'category', NULL, 'sport', 'day', ?, ?, NULL)
+                    """,
+                    (group_id, day, min_sport),
+                )
 
         if gender_rule == "girls":
             cur.execute(
@@ -291,10 +334,6 @@ def seed_group_activity_constraints(cur: sqlite3.Cursor) -> None:
 
 
 def seed_offerings(cur: sqlite3.Cursor) -> None:
-    """
-    Offers: manually reserve Lunch and ICES offerings first, then fill every
-    remaining timeslot x location with a compatible random activity.
-    """
     cur.execute("DELETE FROM activity_offering;")
 
     cur.execute("SELECT COALESCE(SUM(size), 0) FROM group_table;")
@@ -342,10 +381,16 @@ def seed_offerings(cur: sqlite3.Cursor) -> None:
     ices_activity_id = activity_id_by_name.get("ICES")
     if ices_activity_id is None:
         raise ValueError("Missing ICES activity while seeding offerings.")
+    trip_activity_id = activity_id_by_name.get("Trip")
+    if trip_activity_id is None:
+        raise ValueError("Missing Trip activity while seeding offerings.")
 
     lunch_location_id = location_id_by_name.get("Central Commons")
     if lunch_location_id is None:
         raise ValueError("Missing Central Commons location while seeding offerings.")
+    trip_location_id = location_id_by_name.get("Parking Lot")
+    if trip_location_id is None:
+        raise ValueError("Missing Parking Lot location while seeding offerings.")
 
     ices_location_names = ["Room 101", "Room 102", "GPA 201", "GPA 202"]
     ices_location_ids = []
@@ -356,10 +401,21 @@ def seed_offerings(cur: sqlite3.Cursor) -> None:
         ices_location_ids.append(loc_id)
 
     lunch_blocks = [4, 5]
-    ices_blocks = [2, 3, 4, 5]
+    ices_blocks = [7, 8]
     reserved_pairs: set[tuple[int, int]] = set()
 
-    def insert_reserved(activity_id: int, day: str, block_index: int, location_id: int) -> None:
+    ices_capacity_override = max(
+        activity_by_id[ices_activity_id]["capacity"],
+        (total_group_size + len(ices_location_ids) - 1) // len(ices_location_ids),
+    )
+
+    def insert_reserved(
+        activity_id: int,
+        day: str,
+        block_index: int,
+        location_id: int,
+        capacity_override: int | None = None,
+    ) -> None:
         timeslot_id = timeslot_id_by_day_block.get((day, block_index))
         if timeslot_id is None:
             raise ValueError(f"Missing timeslot for {day} block {block_index}.")
@@ -372,17 +428,25 @@ def seed_offerings(cur: sqlite3.Cursor) -> None:
         cur.execute(
             """
             INSERT INTO activity_offering(activity_id, timeslot_id, location_id, capacity_override)
-            VALUES (?, ?, ?, NULL)
+            VALUES (?, ?, ?, ?)
             """,
-            (activity_id, timeslot_id, location_id),
+            (activity_id, timeslot_id, location_id, capacity_override),
         )
 
     for day in DAYS:
+        for block_index in range(8):
+            insert_reserved(trip_activity_id, day, block_index, trip_location_id)
         for block_index in lunch_blocks:
             insert_reserved(lunch_activity_id, day, block_index, lunch_location_id)
         for block_index in ices_blocks:
             for location_id in ices_location_ids:
-                insert_reserved(ices_activity_id, day, block_index, location_id)
+                insert_reserved(
+                    ices_activity_id,
+                    day,
+                    block_index,
+                    location_id,
+                    capacity_override=ices_capacity_override,
+                )
 
     lunch_daily_capacity = len(lunch_blocks) * activity_by_id[lunch_activity_id]["capacity"]
     if lunch_daily_capacity < total_group_size:
@@ -390,7 +454,7 @@ def seed_offerings(cur: sqlite3.Cursor) -> None:
             f"Lunch manual seed capacity too low: {lunch_daily_capacity} < {total_group_size}."
         )
 
-    ices_daily_capacity = len(ices_blocks) * len(ices_location_ids) * activity_by_id[ices_activity_id]["capacity"]
+    ices_daily_capacity = len(ices_blocks) * len(ices_location_ids) * ices_capacity_override
     if ices_daily_capacity < total_group_size:
         raise ValueError(
             f"ICES manual seed capacity too low: {ices_daily_capacity} < {total_group_size}."
@@ -398,7 +462,7 @@ def seed_offerings(cur: sqlite3.Cursor) -> None:
 
     rng = random.Random(42)
 
-    excluded_from_random = {"Lunch", "ICES"}
+    excluded_from_random = {"Lunch", "ICES", "Trip"}
 
     for ts in timeslots:
         ts_id = ts["timeslot_id"]
