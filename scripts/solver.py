@@ -1,10 +1,10 @@
 import argparse
-import csv
 import sqlite3
 from collections import defaultdict
 from pathlib import Path
 
 from ortools.sat.python import cp_model
+from ..scheduler.csv_export import write_schedule_grid
 
 DB_PATH = Path("data/camp.db")
 DEFAULT_CSV_OUT = Path("data/schedule_grid.csv")
@@ -443,52 +443,6 @@ def extract_solution_rows(
     return rows
 
 
-def write_schedule_grid(
-    out_path: Path,
-    rows,
-    group_by_name,
-    timeslot_meta,
-):
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    sorted_timeslot_ids = sorted(
-        timeslot_meta.keys(),
-        key=lambda ts_id: (
-            DAY_ORDER.get(timeslot_meta[ts_id]["day"], 99),
-            timeslot_meta[ts_id]["block_index"],
-        ),
-    )
-
-    timeslot_label = {}
-    for ts_id in sorted_timeslot_ids:
-        ts = timeslot_meta[ts_id]
-        day = ts["day"] or "UNK"
-        start = ts["start_time"] or "NA"
-        end = ts["end_time"] or "NA"
-        timeslot_label[ts_id] = f"{day}_{start}-{end}"
-
-    fieldnames = ["group_name"] + [timeslot_label[ts_id] for ts_id in sorted_timeslot_ids]
-
-    by_group_and_slot = {}
-    for row in rows:
-        by_group_and_slot[(row["group_id"], row["timeslot_id"])] = (
-            f'{row["activity_name"]} @ {row["location_name"]}'
-        )
-
-    grid_rows = []
-    sorted_groups = sorted(group_by_name.items(), key=lambda item: item[1])
-    for group_id, group_name in sorted_groups:
-        out_row = {"group_name": group_name}
-        for ts_id in sorted_timeslot_ids:
-            out_row[timeslot_label[ts_id]] = by_group_and_slot.get((group_id, ts_id), "")
-        grid_rows.append(out_row)
-
-    with out_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(grid_rows)
-
-
 def main():
     parser = argparse.ArgumentParser(description="Solve the camp schedule and export a grid CSV.")
     parser.add_argument(
@@ -560,6 +514,7 @@ def main():
             rows=rows,
             group_by_name=group_by_name,
             timeslot_meta=timeslot_meta,
+            day_order=DAY_ORDER,
         )
         print(f"Wrote grid schedule CSV to {args.out.resolve()}")
     else:

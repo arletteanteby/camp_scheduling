@@ -19,7 +19,6 @@ TIMESLOTS = [
     (8, "14:35", "15:10"),
 ]
 
-
 def seed_timeslots(cur: sqlite3.Cursor) -> None:
     cur.execute("DELETE FROM timeslot;")
     for day in DAYS:
